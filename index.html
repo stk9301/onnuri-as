@@ -103,7 +103,22 @@ html,body{height:100vh;height:100dvh}
 .week-tab-row{display:flex;gap:7px;overflow-x:auto;padding-bottom:2px}
 .week-tab-row::-webkit-scrollbar{display:none}
 
-.att-row{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid #f5f5f5}
+.att-row{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:11px 0;border-bottom:1px solid #f5f5f5}
+.att-extra{flex:0 0 100%;display:flex;flex-direction:column;gap:8px}
+.att-extra:empty{display:none}
+.rs-btn{min-width:38px;height:36px;border-radius:8px;border:1px solid #e8e8e8;background:#f8f8f8;color:#999;font-size:12px;font-weight:600;cursor:pointer;padding:0 6px}
+.rs-btn.open{background:#EAE8FB;color:#534AB7;border-color:#cfcaf3}
+.rs-btn.has{background:#FFF3D6;color:#8a5a00;border-color:#f1d28a}
+.rs-box{display:flex;align-items:center;gap:8px;font-size:13px;color:#666}
+.rs-box span{flex:0 0 auto;min-width:88px}
+.rs-box input{flex:1;min-width:0;padding:8px 10px;border:1px solid #e5e5e5;border-radius:8px;font-size:14px;background:#fff}
+.rs-note{font-size:12px;color:#aaa}
+.nf-box{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.nf-lbl{font-size:12px;color:#534AB7;font-weight:600;margin-right:2px}
+.nf-chip{padding:6px 11px;border-radius:99px;border:1px solid #e5e5e5;background:#f8f8f8;font-size:13px;font-weight:600;color:#888;cursor:pointer}
+.nf-chip.on{background:#EAE8FB;color:#534AB7;border-color:#cfcaf3}
+.nf-cnt{font-size:12px;color:#888;margin-left:2px}
+.nf-badge{background:#EAE8FB;color:#534AB7;font-size:12px!important;padding:2px 8px!important}
 .att-row:last-child{border-bottom:none}
 .att-name{flex:1;font-size:15px;display:flex;align-items:center;gap:7px;min-width:0}
 .att-name span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -153,7 +168,7 @@ html,body{height:100vh;height:100dvh}
 .profile-av img{width:100%;height:100%;object-fit:cover}
 .profile-name-row{font-size:18px;font-weight:700;display:flex;align-items:center;gap:6px;margin-bottom:5px;color:#1a1a2e}
 .photo-upload-btn{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:#534AB7;cursor:pointer;background:none;border:none;margin-top:5px;padding:0}
-.att-col-header{display:flex;justify-content:flex-end;gap:6px;padding:0 0 5px;border-bottom:1px solid #f0f0f0;margin-bottom:5px}
+.att-col-header{display:flex;justify-content:flex-end;gap:6px;padding:0 44px 5px 0;border-bottom:1px solid #f0f0f0;margin-bottom:5px}
 .att-col-lbl{width:42px;text-align:center;font-size:13px;font-weight:600;color:#aaa}
 .role-select-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:5px}
 .role-opt{display:flex;align-items:center;gap:5px;padding:8px 10px;border:1px solid #e8e8e8;border-radius:10px;cursor:pointer;flex:1;min-width:calc(50% - 3px);font-size:14px;background:#f8f8f8;color:#888;transition:all .15s}
@@ -332,7 +347,8 @@ html,body{height:100vh;height:100dvh}
     </div>
     <div class="modal-scroll">
       <div class="form-2col"><div class="form-row"><label>이름</label><input type="text" id="edit-name"></div><div class="form-row"><label>순</label><select id="edit-group"></select></div></div>
-      <div class="form-row"><label>분류</label><select id="edit-cat"><option value="활동">활동 멤버</option><option value="새가족">새가족</option><option value="휴식">휴식</option><option value="파송">파송</option></select></div>
+      <div class="form-row"><label>분류</label><select id="edit-cat" onchange="renderEditNF()"><option value="활동">활동 멤버</option><option value="새가족">새가족</option><option value="휴식">휴식</option><option value="파송">파송</option></select></div>
+      <div class="form-row" id="edit-nf-row" style="display:none"><label>새가족 출석 주차 (출석한 주를 눌러 표시)</label><div class="nf-box" id="edit-nf-box"></div></div>
       <div class="form-row"><label>타이틀</label><div class="role-select-row" id="edit-role-row">
         <button class="role-opt" data-role="" onclick="selectRole(this)"><div class="ri" style="background:#e8e8e8;color:#aaa;font-size:10px">-</div> 일반</button>
         <button class="role-opt" data-role="S" onclick="selectRole(this)"><div class="ri role-S">S</div> 순장</button>
@@ -516,7 +532,8 @@ async function loadFromSheets(silent){
       phone:r[4]||'',birth:r[5]||'',absType:r[6]||'',absEnd:r[7]||'',
       memo:r[8]||'',photo:r[9]||'',
       dots:[r[10]?+r[10]:0,r[11]?+r[11]:0,r[12]?+r[12]:0,r[13]?+r[13]:0],
-      rate:r[14]?+r[14]:0
+      rate:r[14]?+r[14]:0,
+      nf:String(r[15]==null?'':r[15]).replace(/[^0-9,]/g,'')
     }));
   }
 
@@ -555,7 +572,9 @@ async function loadFromSheets(silent){
       const key=`${dateStr}_${name}`;
       newAtt[key]={
         worship:r[2]==='TRUE'||r[2]===true||r[2]==='1',
-        small:r[3]==='TRUE'||r[3]===true||r[3]==='1'
+        small:r[3]==='TRUE'||r[3]===true||r[3]==='1',
+        wReason:String(r[4]==null?'':r[4]).trim(),
+        sReason:String(r[5]==null?'':r[5]).trim()
       };
     });
   }
@@ -587,8 +606,8 @@ function loadCache(){
 
 async function saveMembers(){
   showSync('멤버 저장 중...');
-  const header=['name','group','category','role','phone','birth','absType','absEnd','memo','photo','w1','w2','w3','w4','rate'];
-  const rows=[header,...members.map(m=>[m.name,m.group,m.category,m.role,m.phone,m.birth,m.absType,m.absEnd,m.memo,m.photo,...(m.dots||[0,0,0,0]),m.rate||0])];
+  const header=['name','group','category','role','phone','birth','absType','absEnd','memo','photo','w1','w2','w3','w4','rate','nf'];
+  const rows=[header,...members.map(m=>[m.name,m.group,m.category,m.role,m.phone,m.birth,m.absType,m.absEnd,m.memo,m.photo,...(m.dots||[0,0,0,0]),m.rate||0,m.nf||''])];
   const ok=await apiWrite('members',rows);
   hideSync(ok);
   return ok;
@@ -604,14 +623,15 @@ async function saveEvents(){
 
 async function saveAttendanceToSheets(){
   showSync('출석 저장 중...');
-  const rows=[['date','name','worship','small']];
+  const rows=[['date','name','worship','small','worship_reason','small_reason']];
+  const cl=v=>{v=String(v||'').trim();return /^[=+\-@]/.test(v)?' '+v:v;};
   Object.entries(attendance).forEach(([key,val])=>{
     if(key.startsWith('event_')){
       const parts=key.split('_');
       // event_행사명_이름 → parts[0]=event, parts[1]=행사명, parts[2+]=이름
       const eventKey=parts.slice(0,2).join('_');
       const name=parts.slice(2).join('_');
-      rows.push([eventKey,name,val.worship?'TRUE':'FALSE',val.small?'TRUE':'FALSE']);
+      rows.push([eventKey,name,val.worship?'TRUE':'FALSE',val.small?'TRUE':'FALSE','','']);
     } else {
       const idx=key.indexOf('_');
       if(idx<0)return;
@@ -619,7 +639,7 @@ async function saveAttendanceToSheets(){
       const name=key.slice(idx+1);
       if(!date||!name)return;
       // 날짜 앞에 공백 추가해서 Sheets가 Date로 변환하는 것 방지
-      rows.push(['d:'+date,name,val.worship?'TRUE':'FALSE',val.small?'TRUE':'FALSE']);
+      rows.push(['d:'+date,name,val.worship?'TRUE':'FALSE',val.small?'TRUE':'FALSE',val.worship?'':cl(val.wReason),val.small?'':cl(val.sReason)]);
     }
   });
   const ok=await apiWrite('attendance',rows);
@@ -711,6 +731,50 @@ function renderAttGrpPills(){
 }
 
 // ── 출석 리스트 ──
+function nfSet(m){return new Set((m.nf||'').split(',').filter(Boolean).map(Number));}
+function nfBadge(m){if(m.category!=='새가족')return '';return `<span class="badge nf-badge">새가족 ${nfSet(m).size}/4주</span>`;}
+function nfChipsHtml(set,fn){return [1,2,3,4].map(w=>`<button type="button" class="nf-chip${set.has(w)?' on':''}" data-w="${w}" onclick="${fn}(this)">${w}주</button>`).join('');}
+let nfTimer=null;
+function togNF(btn){
+  const box=btn.closest('.nf-box');const m=members[+box.dataset.i];if(!m)return;
+  const st=nfSet(m);const w=+btn.dataset.w;
+  if(st.has(w))st.delete(w);else st.add(w);
+  m.nf=[...st].sort().join(',');
+  btn.classList.toggle('on',st.has(w));
+  box.querySelector('.nf-cnt').textContent=`${st.size}/4주 출석`;
+  clearTimeout(nfTimer);nfTimer=setTimeout(()=>{saveMembers();renderMembers();},900);
+}
+function fillExtra(row){
+  const m=members[+row.dataset.i];if(!m)return;
+  const key=row.dataset.key;const att=attendance[key]||{};
+  const ex=row.querySelector('.att-extra');ex.innerHTML='';
+  if(m.category==='새가족'){
+    const st=nfSet(m);const box=document.createElement('div');box.className='nf-box';box.dataset.i=row.dataset.i;
+    box.innerHTML=`<span class="nf-lbl">새가족</span>${nfChipsHtml(st,'togNF')}<span class="nf-cnt">${st.size}/4주 출석</span>`;
+    ex.appendChild(box);
+  }
+  if(row.dataset.rs==='1'){
+    let shown=0;
+    [['worship','wReason','예배'],['small','sReason','순모임']].forEach(([t,f,lbl])=>{
+      if(att[t])return;
+      shown++;
+      const wrap=document.createElement('div');wrap.className='rs-box';
+      const l=document.createElement('span');l.textContent=lbl+' 불참 사유';
+      const inp=document.createElement('input');inp.type='text';inp.placeholder='예: 여행, 아픔, 출근';inp.maxLength=60;inp.value=att[f]||'';
+      inp.oninput=()=>{if(!attendance[key])attendance[key]={worship:false,small:false};attendance[key][f]=inp.value;refreshRsBtn(row);};
+      wrap.append(l,inp);ex.appendChild(wrap);
+    });
+    if(!shown){const n=document.createElement('div');n.className='rs-note';n.textContent='예배·순모임 모두 출석 — 사유 없음';ex.appendChild(n);}
+  }
+  refreshRsBtn(row);
+}
+function refreshRsBtn(row){
+  const att=attendance[row.dataset.key]||{};const b=row.querySelector('.rs-btn');if(!b)return;
+  b.classList.toggle('has',!!((!att.worship&&att.wReason)||(!att.small&&att.sReason)));
+  b.classList.toggle('open',row.dataset.rs==='1');
+}
+function togReason(btn){const row=btn.closest('.att-row');row.dataset.rs=row.dataset.rs==='1'?'':'1';fillExtra(row);}
+
 function renderAttendance(){
   const el=document.getElementById('att-list');
   const q=(document.getElementById('att-search')||{}).value||'';
@@ -723,13 +787,16 @@ function renderAttendance(){
     const i=members.indexOf(m);
     const key=`${currentAttWeek}_${m.name}`;
     const att=attendance[key]||{worship:false,small:false};
-    const row=document.createElement('div');row.className='att-row';
+    const row=document.createElement('div');row.className='att-row';row.dataset.i=i;row.dataset.key=key;
     row.innerHTML=`<div class="att-name">${avEl(m,i,28)}<span>${m.name}</span>${roleDot(m.role,12)}<span style="font-size:10px;color:#aaa">${m.group}</span></div>
     <div class="att-pair">
       <button class="att-btn${att.worship?' on':''}" data-key="${key}" data-type="worship" onclick="togAtt(this)">${att.worship?'O':'X'}</button>
       <button class="att-btn${att.small?' on':''}" data-key="${key}" data-type="small" onclick="togAtt(this)">${att.small?'O':'X'}</button>
-    </div>`;
+      <button class="rs-btn" onclick="togReason(this)">사유</button>
+    </div>
+    <div class="att-extra"></div>`;
     el.appendChild(row);
+    fillExtra(row);
   });
 }
 
@@ -738,9 +805,11 @@ function togAtt(btn){
   if(!attendance[key])attendance[key]={worship:false,small:false};
   attendance[key][type]=!attendance[key][type];
   const isOn=attendance[key][type];
+  if(isOn)attendance[key][type==='worship'?'wReason':'sReason']='';
   btn.classList.toggle('on',isOn);
   btn.classList.toggle('off',!isOn);
   btn.textContent=isOn?'O':'X';
+  const row=btn.closest('.att-row');if(row)fillExtra(row);
 }
 
 async function saveAttendance(){
@@ -817,14 +886,14 @@ function renderMembers(){
   const el=document.getElementById('mem-list');el.innerHTML='';
   document.getElementById('mem-result-count').textContent=`총 ${list.length}명`;
   if(!list.length){el.innerHTML='<div class="empty-state"><i class="ti ti-users"></i><span>해당 멤버가 없습니다</span></div>';return;}
-  list.forEach(m=>{const i=members.indexOf(m);const div=document.createElement('div');div.className='member-card';div.onclick=()=>openEdit(i);div.innerHTML=`${avEl(m,i)}<div class="member-info"><div class="member-name-row">${m.name} ${roleDot(m.role)} ${statusBadge(m)}</div><div class="member-sub">${m.group} · ${m.phone}</div></div><i class="ti ti-chevron-right chevron"></i>`;el.appendChild(div);});
+  list.forEach(m=>{const i=members.indexOf(m);const div=document.createElement('div');div.className='member-card';div.onclick=()=>openEdit(i);div.innerHTML=`${avEl(m,i)}<div class="member-info"><div class="member-name-row">${m.name} ${roleDot(m.role)} ${statusBadge(m)} ${nfBadge(m)}</div><div class="member-sub">${m.group} · ${m.phone}</div></div><i class="ti ti-chevron-right chevron"></i>`;el.appendChild(div);});
 }
-function renderMemberList(elId,list){const el=document.getElementById(elId);el.innerHTML='';if(!list.length){el.innerHTML='<div class="empty-state"><i class="ti ti-users"></i><span>해당 멤버가 없습니다</span></div>';return;}list.forEach(m=>{const i=members.indexOf(m);const div=document.createElement('div');div.className='member-card';div.onclick=()=>openEdit(i);div.innerHTML=`${avEl(m,i)}<div class="member-info"><div class="member-name-row">${m.name} ${roleDot(m.role)} ${statusBadge(m)}</div><div class="member-sub">${m.group} · ${m.phone}</div></div><i class="ti ti-chevron-right chevron"></i>`;el.appendChild(div);});}
+function renderMemberList(elId,list){const el=document.getElementById(elId);el.innerHTML='';if(!list.length){el.innerHTML='<div class="empty-state"><i class="ti ti-users"></i><span>해당 멤버가 없습니다</span></div>';return;}list.forEach(m=>{const i=members.indexOf(m);const div=document.createElement('div');div.className='member-card';div.onclick=()=>openEdit(i);div.innerHTML=`${avEl(m,i)}<div class="member-info"><div class="member-name-row">${m.name} ${roleDot(m.role)} ${statusBadge(m)} ${nfBadge(m)}</div><div class="member-sub">${m.group} · ${m.phone}</div></div><i class="ti ti-chevron-right chevron"></i>`;el.appendChild(div);});}
 
 function renderEvents(){const el=document.getElementById('events-list');el.innerHTML='';if(!events.length){el.innerHTML='<div class="empty-state"><i class="ti ti-confetti"></i><span>등록된 행사가 없습니다</span></div>';return;}events.forEach((ev,ei)=>{const cls=ev.count>=30?'bg-green':ev.count>=15?'bg-amber':'bg-gray';el.innerHTML+=`<div class="event-card"><div style="font-size:14px;font-weight:600;margin-bottom:4px;color:#1a1a2e">${ev.name}</div><div style="font-size:12px;color:#888;margin-bottom:10px"><i class="ti ti-calendar"></i> ${ev.date} &nbsp;<i class="ti ti-map-pin"></i> ${ev.place}</div><div style="display:flex;align-items:center;justify-content:space-between"><span class="badge ${cls}"><i class="ti ti-users"></i> ${ev.count}명</span><div style="display:flex;gap:6px"><button class="btn btn-danger" style="padding:6px 12px;font-size:12px" onclick="deleteEvent(${ei})"><i class="ti ti-trash"></i> 삭제</button><button class="btn" style="padding:6px 12px;font-size:12px" onclick="openEventDetail('${ev.name}')"><i class="ti ti-list-check"></i> 참석 관리</button></div></div></div>`;});}
 
 function setAdminMemTab(tab){adminMemTab=tab;document.getElementById('atab-active').classList.toggle('active',tab==='active');document.getElementById('atab-inactive').classList.toggle('active',tab==='inactive');renderAdminMems();}
-function renderAdminMems(){const el=document.getElementById('admin-mem-list');el.innerHTML='';const list=adminMemTab==='active'?activeMembers():inactiveMembers();document.getElementById('admin-result-count').textContent=`총 ${list.length}명`;if(!list.length){el.innerHTML='<div class="empty-state" style="padding:20px 0"><i class="ti ti-users"></i><span>없음</span></div>';return;}list.forEach(m=>{const i=members.indexOf(m);const div=document.createElement('div');div.className='member-card';div.onclick=()=>openEdit(i);div.innerHTML=`${avEl(m,i,32)}<div class="member-info"><div class="member-name-row" style="font-size:13px">${m.name} ${roleDot(m.role)} ${statusBadge(m)}</div><div class="member-sub">${m.group} · ${m.phone}</div></div><i class="ti ti-chevron-right chevron"></i>`;el.appendChild(div);});}
+function renderAdminMems(){const el=document.getElementById('admin-mem-list');el.innerHTML='';const list=adminMemTab==='active'?activeMembers():inactiveMembers();document.getElementById('admin-result-count').textContent=`총 ${list.length}명`;if(!list.length){el.innerHTML='<div class="empty-state" style="padding:20px 0"><i class="ti ti-users"></i><span>없음</span></div>';return;}list.forEach(m=>{const i=members.indexOf(m);const div=document.createElement('div');div.className='member-card';div.onclick=()=>openEdit(i);div.innerHTML=`${avEl(m,i,32)}<div class="member-info"><div class="member-name-row" style="font-size:13px">${m.name} ${roleDot(m.role)} ${statusBadge(m)} ${nfBadge(m)}</div><div class="member-sub">${m.group} · ${m.phone}</div></div><i class="ti ti-chevron-right chevron"></i>`;el.appendChild(div);});}
 function renderGroups(){const el=document.getElementById('group-chips');el.innerHTML='';groups.forEach((g,i)=>{const cnt=members.filter(m=>m.group===g).length;el.innerHTML+=`<span class="group-chip">${g} <span style="color:#ccc;font-size:10px">${cnt}</span><button class="group-chip-del" onclick="deleteGroup(${i})" aria-label="삭제">×</button></span>`;});}
 function populateGroupSelects(){['inp-group','edit-group'].forEach(id=>{const el=document.getElementById(id);if(!el)return;const cur=el.value;el.innerHTML='';groups.forEach(g=>el.innerHTML+=`<option value="${g}">${g}</option>`);if(cur)el.value=cur;});}
 
@@ -924,11 +993,14 @@ function tryLogin(){if(document.getElementById('pw-input').value===adminPw){isAd
 function adminLogout(){isAdmin=false;nav('home','온누리 AS 교적',0);}
 function openM(id){document.getElementById(id).classList.add('open');if(id==='modal-add-member')populateGroupSelects();}
 function closeM(id){document.getElementById(id).classList.remove('open')}
-function openEdit(i){editIdx=i;const m=members[i];populateGroupSelects();const bigAv=document.getElementById('profile-av-large');if(m.photo){bigAv.innerHTML=`<img src="${m.photo}" alt="${m.name}" style="width:100%;height:100%;object-fit:cover">`;bigAv.className='profile-av';}else{bigAv.innerHTML=inits(m.name);bigAv.className=`profile-av ${avCls[i%avCls.length]}`;}document.getElementById('profile-name-display').textContent=m.name;document.getElementById('profile-role-icon').innerHTML=m.role?roleDot(m.role,16):'';document.getElementById('profile-badges-display').innerHTML=statusBadge(m)||(m.category==='활동'&&!m.absType?'<span class="badge bg-green" style="font-size:10px">활동</span>':'');document.getElementById('edit-name').value=m.name;document.getElementById('edit-group').value=m.group;document.getElementById('edit-cat').value=m.category;setSelectedRole('edit-role-row',m.role||'');document.getElementById('edit-phone').value=m.phone;document.getElementById('edit-birth').value=m.birth||'';document.getElementById('edit-abs-type').value=m.absType||'';document.getElementById('edit-abs-end').value=m.absEnd||'';document.getElementById('edit-memo').value=m.memo||'';document.getElementById('edit-abs-row').style.display=m.absType?'block':'none';const sc=document.querySelector('#modal-edit-member .modal-scroll');if(sc)sc.scrollTop=0;openM('modal-edit-member');}
+function openEdit(i){editIdx=i;const m=members[i];populateGroupSelects();const bigAv=document.getElementById('profile-av-large');if(m.photo){bigAv.innerHTML=`<img src="${m.photo}" alt="${m.name}" style="width:100%;height:100%;object-fit:cover">`;bigAv.className='profile-av';}else{bigAv.innerHTML=inits(m.name);bigAv.className=`profile-av ${avCls[i%avCls.length]}`;}document.getElementById('profile-name-display').textContent=m.name;document.getElementById('profile-role-icon').innerHTML=m.role?roleDot(m.role,16):'';document.getElementById('profile-badges-display').innerHTML=statusBadge(m)||(m.category==='활동'&&!m.absType?'<span class="badge bg-green" style="font-size:10px">활동</span>':'');document.getElementById('edit-name').value=m.name;document.getElementById('edit-group').value=m.group;document.getElementById('edit-cat').value=m.category;setSelectedRole('edit-role-row',m.role||'');document.getElementById('edit-phone').value=m.phone;document.getElementById('edit-birth').value=m.birth||'';document.getElementById('edit-abs-type').value=m.absType||'';document.getElementById('edit-abs-end').value=m.absEnd||'';document.getElementById('edit-memo').value=m.memo||'';document.getElementById('edit-abs-row').style.display=m.absType?'block':'none';editNF=nfSet(m);renderEditNF();const sc=document.querySelector('#modal-edit-member .modal-scroll');if(sc)sc.scrollTop=0;openM('modal-edit-member');}
+let editNF=new Set();
+function renderEditNF(){const row=document.getElementById('edit-nf-row');if(!row)return;row.style.display=document.getElementById('edit-cat').value==='새가족'?'block':'none';document.getElementById('edit-nf-box').innerHTML=nfChipsHtml(editNF,'togEditNF');}
+function togEditNF(btn){const w=+btn.dataset.w;if(editNF.has(w))editNF.delete(w);else editNF.add(w);btn.classList.toggle('on',editNF.has(w));}
 function handlePhotoUpload(input){if(!input.files||!input.files[0])return;const reader=new FileReader();reader.onload=e=>{if(editIdx===null)return;members[editIdx].photo=e.target.result;const bigAv=document.getElementById('profile-av-large');bigAv.innerHTML=`<img src="${e.target.result}" alt="" style="width:100%;height:100%;object-fit:cover">`;bigAv.className='profile-av';};reader.readAsDataURL(input.files[0]);}
-async function saveMember(){if(editIdx===null)return;const m=members[editIdx];m.name=document.getElementById('edit-name').value.trim()||m.name;m.group=document.getElementById('edit-group').value;m.category=document.getElementById('edit-cat').value;m.role=getSelectedRole('edit-role-row');m.phone=document.getElementById('edit-phone').value;m.birth=document.getElementById('edit-birth').value;m.absType=document.getElementById('edit-abs-type').value;m.absEnd=document.getElementById('edit-abs-end').value;m.memo=document.getElementById('edit-memo').value;closeM('modal-edit-member');await saveMembers();refreshAll();editIdx=null;showToast('✅ 멤버 정보가 저장되었습니다');}
+async function saveMember(){if(editIdx===null)return;const m=members[editIdx];m.name=document.getElementById('edit-name').value.trim()||m.name;m.group=document.getElementById('edit-group').value;m.category=document.getElementById('edit-cat').value;m.role=getSelectedRole('edit-role-row');m.phone=document.getElementById('edit-phone').value;m.birth=document.getElementById('edit-birth').value;m.absType=document.getElementById('edit-abs-type').value;m.absEnd=document.getElementById('edit-abs-end').value;m.memo=document.getElementById('edit-memo').value;m.nf=[...editNF].sort().join(',');closeM('modal-edit-member');await saveMembers();refreshAll();editIdx=null;showToast('✅ 멤버 정보가 저장되었습니다');}
 async function deleteMember(){if(editIdx===null)return;if(confirm(`"${members[editIdx].name}"을(를) 삭제할까요?`)){members.splice(editIdx,1);editIdx=null;closeM('modal-edit-member');await saveMembers();refreshAll();showToast('🗑️ 멤버가 삭제되었습니다');}}
-async function addMember(){const name=document.getElementById('inp-name').value.trim();const group=document.getElementById('inp-group').value;if(!name||!group)return;members.push({name,group,phone:document.getElementById('inp-phone').value,birth:document.getElementById('inp-birth').value,category:document.getElementById('inp-cat').value,role:getSelectedRole('inp-role-row'),absType:document.getElementById('inp-abs-type').value,absEnd:document.getElementById('inp-abs-end').value,dots:[0,0,0,0],rate:0,memo:document.getElementById('inp-memo').value,photo:''});closeM('modal-add-member');['inp-name','inp-phone','inp-birth','inp-memo'].forEach(id=>document.getElementById(id).value='');setSelectedRole('inp-role-row','');await saveMembers();refreshAll();showToast('✅ 멤버가 추가되었습니다');}
+async function addMember(){const name=document.getElementById('inp-name').value.trim();const group=document.getElementById('inp-group').value;if(!name||!group)return;members.push({name,group,phone:document.getElementById('inp-phone').value,birth:document.getElementById('inp-birth').value,category:document.getElementById('inp-cat').value,role:getSelectedRole('inp-role-row'),absType:document.getElementById('inp-abs-type').value,absEnd:document.getElementById('inp-abs-end').value,dots:[0,0,0,0],rate:0,memo:document.getElementById('inp-memo').value,photo:'',nf:''});closeM('modal-add-member');['inp-name','inp-phone','inp-birth','inp-memo'].forEach(id=>document.getElementById(id).value='');setSelectedRole('inp-role-row','');await saveMembers();refreshAll();showToast('✅ 멤버가 추가되었습니다');}
 async function addGroup(){const leader=document.getElementById('inp-group-leader').value.trim();if(!leader)return;const name=leader.endsWith('팀')||leader.endsWith('순')?leader:leader+'순';if(!groups.includes(name))groups.push(name);document.getElementById('inp-group-leader').value='';closeM('modal-add-group');populateGroupSelects();renderGroups();buildFilterChips();renderAttGrpPills();renderHome();showToast('✅ 순이 추가되었습니다');}
 async function deleteGroup(i){if(confirm(`"${groups[i]}" 순을 삭제할까요?`)){groups.splice(i,1);renderGroups();populateGroupSelects();buildFilterChips();renderAttGrpPills();renderHome();}}
 function toggleEditAbsDates(){document.getElementById('edit-abs-row').style.display=document.getElementById('edit-abs-type').value?'block':'none';}
