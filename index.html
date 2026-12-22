@@ -127,6 +127,8 @@ html,body{height:100vh;height:100dvh}
 .att-btn.on{background:#D6EAF8;color:#1A5276;border-color:#AED6F1}
 .att-btn.off{background:#FADBD8;color:#922B21;border-color:#F1948A}
 /* 행사 참석 단일 토글 버튼 */
+.paid-btn{min-width:56px;height:36px;border-radius:8px;border:1px solid #e8e8e8;background:#f8f8f8;color:#999;font-size:14px;font-weight:600;cursor:pointer;padding:0 8px}
+.paid-btn.on{background:#DFF3E6;color:#1E6B3A;border-color:#a9dbb9}
 .att-btn-single{min-width:52px;height:36px;border-radius:8px;border:1px solid #e8e8e8;background:#f8f8f8;font-size:15px;cursor:pointer;font-weight:700;display:flex;align-items:center;justify-content:center;color:#aaa;transition:all .15s;padding:0 8px}
 .att-btn-single.on{background:#D6EAF8;color:#1A5276;border-color:#AED6F1}
 .att-btn-single.off{background:#FADBD8;color:#922B21;border-color:#F1948A}
@@ -570,8 +572,10 @@ async function loadFromSheets(silent){
       }
 
       const key=`${dateStr}_${name}`;
+      const isEv=dateStr.startsWith('event_');
       newAtt[key]={
-        worship:r[2]==='TRUE'||r[2]===true||r[2]==='1',
+        worship:(isEv&&(r[2]===''||r[2]==null))?undefined:(r[2]==='TRUE'||r[2]===true||r[2]==='1'),
+        paid:isEv&&(r[6]==='TRUE'||r[6]===true||r[6]==='1'),
         small:r[3]==='TRUE'||r[3]===true||r[3]==='1',
         wReason:String(r[4]==null?'':r[4]).trim(),
         sReason:String(r[5]==null?'':r[5]).trim()
@@ -623,7 +627,7 @@ async function saveEvents(){
 
 async function saveAttendanceToSheets(){
   showSync('출석 저장 중...');
-  const rows=[['date','name','worship','small','worship_reason','small_reason']];
+  const rows=[['date','name','worship','small','worship_reason','small_reason','paid']];
   const cl=v=>{v=String(v||'').trim();return /^[=+\-@]/.test(v)?' '+v:v;};
   Object.entries(attendance).forEach(([key,val])=>{
     if(key.startsWith('event_')){
@@ -631,7 +635,7 @@ async function saveAttendanceToSheets(){
       // event_행사명_이름 → parts[0]=event, parts[1]=행사명, parts[2+]=이름
       const eventKey=parts.slice(0,2).join('_');
       const name=parts.slice(2).join('_');
-      rows.push([eventKey,name,val.worship?'TRUE':'FALSE',val.small?'TRUE':'FALSE','','']);
+      rows.push([eventKey,name,val.worship===true?'TRUE':val.worship===false?'FALSE':'',val.small?'TRUE':'FALSE','','',val.paid?'TRUE':'FALSE']);
     } else {
       const idx=key.indexOf('_');
       if(idx<0)return;
@@ -639,7 +643,7 @@ async function saveAttendanceToSheets(){
       const name=key.slice(idx+1);
       if(!date||!name)return;
       // 날짜 앞에 공백 추가해서 Sheets가 Date로 변환하는 것 방지
-      rows.push(['d:'+date,name,val.worship?'TRUE':'FALSE',val.small?'TRUE':'FALSE',val.worship?'':cl(val.wReason),val.small?'':cl(val.sReason)]);
+      rows.push(['d:'+date,name,val.worship?'TRUE':'FALSE',val.small?'TRUE':'FALSE',val.worship?'':cl(val.wReason),val.small?'':cl(val.sReason),'']);
     }
   });
   const ok=await apiWrite('attendance',rows);
@@ -922,42 +926,61 @@ function renderHome(){
 
 function openEventDetail(name){currentEventName=name;eventGrpFilter='전체';document.getElementById('event-modal-title').textContent=name+' · 참석 관리';buildEventGrpTabs();renderEventAttList();openM('modal-event-detail');}
 function buildEventGrpTabs(){const el=document.getElementById('event-grp-tabs');el.innerHTML='';const am=activeMembers();['전체',...groups].forEach(g=>{const cnt=g==='전체'?am.length:am.filter(m=>m.group===g).length;if(g!=='전체'&&cnt===0)return;el.appendChild(pillBtn(g,cnt,g===eventGrpFilter,()=>{eventGrpFilter=g;buildEventGrpTabs();renderEventAttList();}));});}
+function updateEventSummary(){
+  const base=activeMembers();
+  const list=eventGrpFilter==='전체'?base:base.filter(m=>m.group===eventGrpFilter);
+  let a=0,p=0;
+  list.forEach(m=>{const x=attendance[`event_${currentEventName}_${m.name}`];if(x&&x.worship)a++;if(x&&x.paid)p++;});
+  document.getElementById('event-result-count').textContent=`총 ${list.length}명 · 참석 ${a}명 · 참가비 납부 ${p}명`;
+}
 function renderEventAttList(){
   const base=activeMembers();
   const list=eventGrpFilter==='전체'?base:base.filter(m=>m.group===eventGrpFilter);
-  document.getElementById('event-result-count').textContent=`총 ${list.length}명`;
+  updateEventSummary();
   const el=document.getElementById('event-att-list');el.innerHTML='';
   list.forEach(m=>{
     const i=members.indexOf(m);
     const key=`event_${currentEventName}_${m.name}`;
     const att=attendance[key];
-    // 상태: 없음=미정(-), worship=true→참석(O), worship=false&&존재→불참(X)
     let btnCls='',btnTxt='-';
     if(att&&att.worship){btnCls=' on';btnTxt='O';}
     else if(att&&att.worship===false){btnCls=' off';btnTxt='X';}
+    const paid=!!(att&&att.paid);
     const row=document.createElement('div');row.className='att-row';
     row.innerHTML=`<div class="att-name">${avEl(m,i,32)}<span>${m.name}</span>${roleDot(m.role,13)}<span style="font-size:13px;color:#aaa">${m.group}</span></div>
-    <button class="att-btn-single${btnCls}" data-key="${key}" onclick="togEventAtt(this)">${btnTxt}</button>`;
+    <div class="att-pair"><button class="att-btn-single${btnCls}" data-key="${key}" onclick="togEventAtt(this)">${btnTxt}</button>
+    <button class="paid-btn${paid?' on':''}" data-key="${key}" onclick="togPaid(this)">${paid?'납부':'미납'}</button></div>`;
     el.appendChild(row);
   });
 }
-
+function togPaid(btn){
+  const key=btn.dataset.key;
+  if(!attendance[key])attendance[key]={paid:false};
+  attendance[key].paid=!attendance[key].paid;
+  const on=attendance[key].paid;
+  btn.classList.toggle('on',on);btn.textContent=on?'납부':'미납';
+  if(attendance[key].worship===undefined&&!on)delete attendance[key];
+  updateEventSummary();
+}
 function togEventAtt(btn){
   const key=btn.dataset.key;
-  if(!attendance[key]){
+  const cur=attendance[key];
+  if(!cur||cur.worship===undefined){
     // 미정 → 참석
-    attendance[key]={worship:true,small:true};
+    attendance[key]={...(cur||{}),worship:true,small:true};
     btn.classList.add('on');btn.classList.remove('off');btn.textContent='O';
-  } else if(attendance[key].worship===true){
+  } else if(cur.worship===true){
     // 참석 → 불참
-    attendance[key]={worship:false,small:false};
+    attendance[key]={...cur,worship:false,small:false};
     btn.classList.remove('on');btn.classList.add('off');btn.textContent='X';
   } else {
-    // 불참 → 미정
-    delete attendance[key];
+    // 불참 → 미정 (납부 표시는 유지)
+    if(cur.paid){attendance[key]={paid:true};}else{delete attendance[key];}
     btn.classList.remove('on','off');btn.textContent='-';
   }
+  updateEventSummary();
 }
+
 async function saveEventAttendance(){
   await saveEventAttendanceToSheets();
   const ev=events.find(e=>e.name===currentEventName);
@@ -977,7 +1000,7 @@ function loadXLSX(){return new Promise((res,rej)=>{if(window.XLSX)return res();c
 async function csvDownload(fn,rows){try{await loadXLSX();}catch(e){showToast('⚠️ 엑셀 모듈을 불러오지 못했습니다');return;}const ws=XLSX.utils.aoa_to_sheet(rows);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Sheet1');XLSX.writeFile(wb,fn);}
 function exportMembers(){const rows=[['이름','순','타이틀','분류','연락처','생년월일','부재상태','메모']];members.forEach(m=>rows.push([m.name,m.group,m.role==='S'?'순장':m.role==='M'?'MC':m.role==='T'?'팀장':'일반',m.category,m.phone,m.birth,m.absType||'',m.memo]));csvDownload('멤버리스트.xlsx',rows);}
 function exportEvents(){const rows=[['행사명','날짜','장소','참석인원']];events.forEach(ev=>rows.push([ev.name,ev.date,ev.place,ev.count]));csvDownload('행사목록.xlsx',rows);}
-function exportEventAttendance(){const base=activeMembers();const list=eventGrpFilter==='전체'?base:base.filter(m=>m.group===eventGrpFilter);const rows=[['이름','순','타이틀','참석여부']];list.forEach(m=>{const a=attendance[`event_${currentEventName}_${m.name}`];rows.push([m.name,m.group,m.role==='S'?'순장':m.role==='M'?'MC':m.role==='T'?'팀장':'',a?'참석':'미정']);});csvDownload(`${currentEventName}_참석명단.xlsx`,rows);}
+function exportEventAttendance(){const base=activeMembers();const list=eventGrpFilter==='전체'?base:base.filter(m=>m.group===eventGrpFilter);const rows=[['이름','순','타이틀','참석여부','참가비']];list.forEach(m=>{const a=attendance[`event_${currentEventName}_${m.name}`];rows.push([m.name,m.group,m.role==='S'?'순장':m.role==='M'?'MC':m.role==='T'?'팀장':'',a&&a.worship?'참석':(a&&a.worship===false?'불참':'미정'),a&&a.paid?'납부':'미납']);});csvDownload(`${currentEventName}_참석명단.xlsx`,rows);}
 
 function selectRole(btn){btn.closest('.role-select-row').querySelectorAll('.role-opt').forEach(b=>b.classList.remove('selected'));btn.classList.add('selected');}
 function getSelectedRole(rowId){const sel=document.querySelector(`#${rowId} .role-opt.selected`);return sel?sel.dataset.role:'';}
